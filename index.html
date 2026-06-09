@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery Premium</title>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,Arial}
+body{
+background:#faf8f5;
+animation:fadeIn 0.8s ease;
+}
+@keyframes fadeIn{
+from{opacity:0;transform:translateY(10px)}
+to{opacity:1;transform:translateY(0)}
+}
+
+/* HERO */
+.hero{text-align:center;padding:100px 20px}
+
+/* GRID */
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:20px;
+padding:20px;
+}
+
+.card{
+background:#fff;
+border-radius:15px;
+overflow:hidden;
+cursor:pointer;
+position:relative;
+transition:all 0.4s cubic-bezier(.22,1,.36,1);
+}
+.card:hover{
+transform:translateY(-10px) scale(1.02);
+box-shadow:0 20px 60px rgba(0,0,0,0.12);
+}
+.card img{
+width:100%;
+height:200px;
+object-fit:cover;
+transition:0.5s;
+}
+.card:hover img{transform:scale(1.08)}
+
+.badge{
+position:absolute;
+top:10px;left:10px;
+background:#000;color:#fff;
+padding:5px 10px;border-radius:20px;
+font-size:12px;
+}
+
+.rating{padding:10px;color:#f39c12}
+.price{padding:0 10px;font-weight:bold;color:#27ae60}
+
+.btn{
+margin:10px;
+padding:12px;
+background:#25D366;
+color:#fff;
+border-radius:20px;
+text-align:center;
+cursor:pointer;
+position:relative;
+overflow:hidden;
+}
+.btn:active{transform:scale(0.95)}
+.btn::after{
+content:"";
+position:absolute;
+width:0;height:0;
+background:rgba(255,255,255,0.4);
+border-radius:50%;
+top:50%;left:50%;
+transform:translate(-50%,-50%);
+transition:0.4s;
+}
+.btn:active::after{width:200px;height:200px}
+
+/* CART */
+.cart{
+position:fixed;
+top:0;
+right:-400px;
+width:350px;
+height:100%;
+background:#fff;
+z-index:999;
+padding:20px;
+transition:0.5s cubic-bezier(.34,1.56,.64,1);
+overflow:auto;
+}
+.cart.active{right:0}
+
+.overlay{
+position:fixed;
+top:0;left:0;
+width:100%;height:100%;
+background:rgba(0,0,0,0.4);
+display:none;
+z-index:998;
+}
+.overlay.active{display:block}
+
+.cart-btn{
+position:fixed;
+top:20px;
+right:20px;
+background:#000;
+color:#fff;
+padding:10px 15px;
+border-radius:20px;
+cursor:pointer;
+z-index:1000;
+box-shadow:0 10px 30px rgba(0,0,0,0.2);
+}
+.cart-count{
+background:red;
+color:#fff;
+padding:2px 6px;
+border-radius:50%;
+font-size:12px;
+margin-left:5px;
+}
+
+.cart-item{
+display:flex;
+justify-content:space-between;
+margin-bottom:10px;
+}
+
+.qty button{
+padding:5px 10px;
+margin:0 3px;
+cursor:pointer;
+transition:0.2s;
+}
+.qty button:active{transform:scale(0.8)}
+
+.checkout{
+background:linear-gradient(135deg,#000,#333);
+color:#fff;
+padding:15px;
+margin-top:20px;
+text-align:center;
+border-radius:20px;
+cursor:pointer;
+}
+
+/* DETAIL */
+.detail{
+position:fixed;
+top:0;left:0;
+width:100%;height:100%;
+background:rgba(255,255,255,0.98);
+display:none;
+z-index:9999;
+overflow:auto;
+padding:100px 20px;
+}
+
+.detail-box{
+max-width:900px;
+margin:auto;
+position:relative;
+}
+
+.close-btn{
+position:absolute;
+top:-60px;
+right:0;
+background:#000;
+color:#fff;
+width:40px;
+height:40px;
+display:flex;
+align-items:center;
+justify-content:center;
+border-radius:50%;
+cursor:pointer;
+}
+
+.detail img{
+width:100%;
+border-radius:20px;
+margin-bottom:20px;
+}
+
+.detail p{
+margin-bottom:15px;
+line-height:1.6;
+color:#444;
+}
+</style>
+</head>
+
+<body>
+
+<div class="cart-btn" onclick="openCart()">
+🛒 Cart <span id="count" class="cart-count">0</span>
+</div>
+
+<div id="overlay" class="overlay" onclick="closeCart()"></div>
+
+<div id="cart" class="cart">
+<h2>Keranjang</h2>
+<div id="cartItems"></div>
+<div id="total"></div>
+<div class="checkout" onclick="checkout()">Checkout via WhatsApp</div>
+</div>
+
+<section class="hero">
+<h1>Bakery Premium</h1>
+<p>Produk premium yang meningkatkan kepercayaan & penjualan</p>
+</section>
+
+<div class="grid" id="grid"></div>
+
+<div id="detail" class="detail"></div>
+
+<script>
+
+const products=[
+"Chocolate Elite","Croissant Butter","Artisan Bread",
+"Sweet Roll","Classic Bread","Premium Cake",
+"Golden Cheese","Soft Milk Bread","Signature Bun"
+];
+
+const prices=[25000,20000,30000,18000,22000,35000,28000,24000,26000];
+
+let cartData=[];
+
+const grid=document.getElementById("grid");
+const cartEl=document.getElementById("cart");
+const overlayEl=document.getElementById("overlay");
+
+// GRID
+products.forEach((p,i)=>{
+grid.innerHTML+=`
+<div class="card" onclick="openDetail(${i})">
+<div class="badge">🔥 ${Math.floor(Math.random()*200)+50} terjual</div>
+<img src="roti${i+1}.jpg">
+<div class="rating">⭐⭐⭐⭐⭐</div>
+<div class="price">Rp${prices[i]}</div>
+<div class="btn" onclick="event.stopPropagation();addToCart(${i},this)">Tambah</div>
+</div>`;
+});
+
+// ADD TO CART
+function addToCart(i,el){
+
+gsap.fromTo(el,{scale:1},{scale:1.2,duration:0.2,yoyo:true,repeat:1});
+gsap.fromTo("#count",{scale:1},{scale:1.4,duration:0.2,yoyo:true,repeat:1});
+
+let found=cartData.find(x=>x.id===i);
+
+if(found){found.qty++}
+else{cartData.push({id:i,name:products[i],price:prices[i],qty:1})}
+
+renderCart();
+openCart();
+}
+
+// RENDER
+function renderCart(){
+let html="",total=0,count=0;
+
+cartData.forEach((item,index)=>{
+total+=item.price*item.qty;
+count+=item.qty;
+
+html+=`
+<div class="cart-item">
+<div>
+<b>${item.name}</b><br>
+Rp${item.price} x ${item.qty}
+</div>
+
+<div class="qty">
+<button onclick="changeQty(${index},-1)">-</button>
+${item.qty}
+<button onclick="changeQty(${index},1)">+</button>
+</div>
+</div>`;
+});
+
+document.getElementById("cartItems").innerHTML=html;
+
+document.getElementById("total").innerHTML=`
+<b>Total: Rp${total}</b>
+<div style="font-size:13px;color:#777;margin-top:5px">
+🔥 Banyak pelanggan checkout hari ini
+</div>
+`;
+
+document.getElementById("count").innerText=count;
+}
+
+// QTY
+function changeQty(i,val){
+cartData[i].qty+=val;
+if(cartData[i].qty<=0) cartData.splice(i,1);
+renderCart();
+}
+
+// CART
+function openCart(){
+cartEl.classList.add("active");
+overlayEl.classList.add("active");
+}
+function closeCart(){
+cartEl.classList.remove("active");
+overlayEl.classList.remove("active");
+}
+
+// DETAIL
+function openDetail(i){
+let d=document.getElementById("detail");
+
+d.style.display="block";
+
+d.innerHTML=`
+<div onclick="closeDetail()" style="position:fixed;top:0;left:0;width:100%;height:100%"></div>
+
+<div class="detail-box">
+
+<div class="close-btn" onclick="closeDetail()">✕</div>
+
+<h1>${products[i]}</h1>
+
+<img src="roti${i+1}.jpg">
+
+<p>
+Produk ini bukan sekadar roti biasa. Ini adalah produk premium yang meningkatkan kepercayaan pelanggan sejak pertama melihat.
+</p>
+
+<p>
+Banyak pembeli memilih produk ini karena tampilannya yang meyakinkan dan mudah dijual kembali.
+</p>
+
+<p>
+Tekstur lembut, rasa konsisten, dan kualitas tinggi membuat produk ini memiliki repeat order tinggi.
+</p>
+
+<div class="btn" onclick="addToCart(${i},this)">Tambah ke Keranjang</div>
+
+</div>
+`;
+
+gsap.from(".detail-box",{opacity:0,y:50,duration:0.5});
+}
+
+// CLOSE DETAIL
+function closeDetail(){
+let d=document.getElementById("detail");
+gsap.to(".detail-box",{opacity:0,y:50,duration:0.3});
+setTimeout(()=>{d.style.display="none"},300);
+}
+
+// CHECKOUT
+function checkout(){
+if(cartData.length===0){
+alert("Keranjang kosong!");
+return;
+}
+
+let text="Halo, saya ingin pesan:%0A%0A";
+let total=0;
+
+cartData.forEach(item=>{
+text+=`• ${item.name} x${item.qty} (Rp${item.price})%0A`;
+total+=item.price*item.qty;
+});
+
+text+=`%0ATotal: Rp${total}`;
+
+window.open("https://wa.me/6287841232441?text="+text,'_blank');
+}
+
+</script>
+
+</body>
+</html>
